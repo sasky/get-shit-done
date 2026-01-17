@@ -566,6 +566,7 @@ Execute each task in the prompt. **Deviations are normal** - handle them automat
    - Continue implementing, applying rules as needed
    - Run the verification
    - Confirm done criteria met
+   - **Run refactoring check** (if testing strategy configured — see refactoring_protocol reference)
    - **Run profile analysis** (if profile configured — see profile_analysis reference)
    - **Commit the task** (see `<task_commit>` below)
    - Track task completion and commit hash for Summary documentation
@@ -573,6 +574,9 @@ Execute each task in the prompt. **Deviations are normal** - handle them automat
 
    **If profile configured:** Run profile analysis before commit.
    See `~/.claude/get-shit-done/references/profile-analysis.md` for commands.
+
+   **If testing strategy configured:** Check for refactoring triggers after task completion.
+   See `~/.claude/get-shit-done/references/code-quality.md` for refactoring protocol.
 
    **If `type="checkpoint:*"`:**
 
@@ -917,18 +921,29 @@ If no test framework configured:
 - Create test file if doesn't exist (follow project conventions)
 - Write test(s) that describe expected behavior
 - Run tests - MUST fail (if passes, test is wrong or feature exists)
+- **Skip linter/type checker** — test references non-existent code, will fail
+- Format test file only (syntax should be valid)
 - Commit: `test({phase}-{plan}): add failing test for [feature]`
 
 **3. GREEN - Implement to pass:**
 - Read `<implementation>` element for guidance
 - Write minimal code to make test pass
 - Run tests - MUST pass
+- **Skip full linter/type check** — focus on passing tests first
+- Format implementation file only
 - Commit: `feat({phase}-{plan}): implement [feature]`
 
 **4. REFACTOR (if needed):**
 - Clean up code if obvious improvements
 - Run tests - MUST still pass
+- **Run FULL profile analysis** (format → lint → type check) — this is when quality checks run
+- Fix any linter/type errors discovered
 - Commit only if changes made: `refactor({phase}-{plan}): clean up [feature]`
+
+**Profile analysis timing for TDD:**
+- RED/GREEN phases: Skip linter and type checker (they WILL fail on incomplete code)
+- REFACTOR phase: Run full analysis — code quality enforced on final result
+- See `~/.claude/get-shit-done/references/profile-analysis.md` for TDD analysis protocol
 
 **Commit pattern for TDD plans:**
 Each TDD plan produces 2-3 atomic commits:
@@ -1826,6 +1841,7 @@ All {Y} plans finished.
 
 - All tasks from PLAN.md completed
 - All verifications pass
+- Refactoring checks run for each task (if testing strategy configured)
 - Profile analysis run for each task (if .planning/PROFILE.md exists)
 - USER-SETUP.md generated if user_setup in frontmatter
 - SUMMARY.md created with substantive content

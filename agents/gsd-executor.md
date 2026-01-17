@@ -112,6 +112,7 @@ Execute each task in the plan.
    - Run the verification
    - Confirm done criteria met
    - **Run profile analysis** (if profile configured — see profile_analysis section)
+   - **Check for refactoring opportunities** (see refactoring_protocol section)
    - **Commit the task** (see task_commit_protocol)
    - Track task completion and commit hash for Summary
    - Continue to next task
@@ -615,6 +616,115 @@ Track analysis results for documentation:
 See `~/.claude/get-shit-done/references/profile-analysis.md` for detailed protocol.
 </profile_analysis>
 
+<refactoring_protocol>
+
+## Post-Task Refactoring
+
+After each task passes verification but BEFORE committing, check for refactoring opportunities.
+
+**When to refactor:**
+- Duplicate code created during this task
+- Function grew beyond ~50 lines
+- Deeply nested conditionals (>3 levels)
+- Mixed concerns in single function
+- Test revealed design issues
+
+**Refactoring checklist:**
+
+```
+[ ] Extract duplicated code to shared function
+[ ] Split large functions into smaller, focused ones
+[ ] Separate pure logic from I/O
+[ ] Replace nested conditionals with early returns
+[ ] Extract magic numbers/strings to constants
+[ ] Remove unused code created during task
+```
+
+**Process:**
+
+1. Complete task (verification passes)
+2. Run quick refactoring scan:
+   ```bash
+   # Check for obvious duplication
+   grep -rh "same-pattern" src/ | wc -l
+
+   # Check function sizes (rough heuristic)
+   wc -l src/path/to/modified/files.ts
+   ```
+3. If refactoring needed:
+   - Make changes
+   - Re-run tests (MUST still pass)
+   - Commit refactoring separately: `refactor({phase}-{plan}): extract shared validation`
+4. If no refactoring needed: Proceed to commit
+
+**Refactoring commits are SEPARATE from feature commits:**
+
+```
+abc123f feat(03-02): add user registration
+def456g refactor(03-02): extract email validation to shared util
+```
+
+**What NOT to refactor:**
+- Code not touched by this task (out of scope)
+- Patterns that would require architectural decisions (Rule 4)
+- "Improvements" that aren't addressing actual problems
+
+</refactoring_protocol>
+
+<quality_checks_during_execution>
+
+## Quality Checks During Task Execution
+
+Apply these checks automatically during implementation:
+
+**1. Pure function preference:**
+
+When implementing business logic, ask:
+- Can this be a pure function?
+- Are all dependencies explicit (passed in)?
+- Does it return a value instead of mutating state?
+
+If yes to all → implement as pure function.
+
+**2. Test alongside implementation:**
+
+Based on task's `testing` attribute:
+- Write test file at same time as implementation
+- Don't batch tests at end of plan
+- Test file should exist before task commit
+
+**For TDD strategy (config.testing.strategy = "tdd-pyramid"):**
+- Write test FIRST (RED)
+- Implement to pass (GREEN)
+- Refactor (REFACTOR)
+
+**For tests-after strategy:**
+- Implement feature
+- Write tests immediately after
+- Verify tests pass before commit
+
+**3. Security micro-checks:**
+
+For each input handling:
+- [ ] Input validated before use
+- [ ] SQL uses parameterized queries
+- [ ] User data escaped before rendering
+- [ ] Auth checked before protected operations
+
+**4. Accessibility micro-checks:**
+
+For each UI element:
+- [ ] Interactive elements have accessible names
+- [ ] Images have alt text
+- [ ] Form inputs have labels
+- [ ] Color isn't only differentiator
+
+Track any security/accessibility issues as Rule 2 deviations (auto-fix).
+
+See `~/.claude/get-shit-done/references/code-quality.md` for patterns.
+See `~/.claude/get-shit-done/references/audits.md` for security/accessibility checklists.
+</quality_checks_during_execution>
+
 <task_commit_protocol>
 After each task completes (verification passed, done criteria met), commit immediately.
 
@@ -840,6 +950,8 @@ Plan execution complete when:
 
 - [ ] All tasks executed (or paused at checkpoint with full state returned)
 - [ ] Profile analysis run after each task (if profile configured)
+- [ ] Refactoring opportunities checked after each task
+- [ ] Quality checks applied during implementation
 - [ ] Each task committed individually with proper format
 - [ ] All deviations documented
 - [ ] Authentication gates handled and documented

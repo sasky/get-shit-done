@@ -521,6 +521,179 @@ Skip profile compliance check. Add to report:
 No tech stack profile configured. Profile compliance check skipped.
 ```
 
+## Step 7.6: Test Coverage Verification
+
+Check that tests exist and pass for phase deliverables.
+
+**1. Find test files:**
+
+```bash
+# Find test files in modified paths
+for file in $MODIFIED_FILES; do
+  dir=$(dirname "$file")
+  base=$(basename "$file" .ts)
+
+  # Check for test file
+  ls "$dir/$base.test.ts" "$dir/$base.spec.ts" "$dir/__tests__/$base.test.ts" 2>/dev/null
+done
+```
+
+**2. Verify tests exist for testable code:**
+
+| File Type | Test Required? |
+|-----------|----------------|
+| Utility function | Yes (unit test) |
+| API route | Yes (unit + integration) |
+| React component with logic | Yes (unit or component) |
+| Config file | No |
+| Type definitions | No |
+| Pure UI component | Optional |
+
+**3. Run tests if configured:**
+
+```bash
+# Check if test script exists and run
+if grep -q '"test"' package.json 2>/dev/null; then
+  npm test -- --passWithNoTests
+fi
+
+# Or for .NET
+if [ -d "tests" ]; then
+  dotnet test --filter Category!=E2E
+fi
+```
+
+**4. Record test coverage status:**
+
+```markdown
+### Test Coverage
+
+| Category | Files | With Tests | Coverage |
+|----------|-------|------------|----------|
+| Utils | 5 | 5 | 100% |
+| API | 3 | 2 | 67% |
+| Components | 8 | 4 | 50% |
+
+**Missing tests:**
+- src/api/orders.ts — needs integration test
+- src/components/OrderForm.tsx — needs unit test
+```
+
+**5. Flag as gap if critical code untested:**
+
+If API routes or business logic lack tests → add to gaps with `reason: "Missing test coverage"`.
+
+## Step 7.7: Code Quality Scan
+
+Scan for common quality issues in phase deliverables.
+
+**1. Function complexity:**
+
+```bash
+# Find functions over 50 lines (rough heuristic)
+for file in $MODIFIED_FILES; do
+  awk '/^(export )?(async )?function|^const .* = (async )?\(/ {start=NR} /^}$/ {if(NR-start>50) print FILENAME":"start": function too long ("NR-start" lines)"}' "$file"
+done
+```
+
+**2. Duplication detection:**
+
+```bash
+# Check for repeated patterns (simplified)
+grep -rh "function.*validate" src/ | sort | uniq -c | sort -rn | head -5
+```
+
+**3. Pure function opportunities:**
+
+```bash
+# Find functions with side effects that could be pure
+grep -n "console\.\|fs\.\|fetch\(" src/utils/*.ts 2>/dev/null
+# Utils should generally be pure
+```
+
+**4. Record quality observations:**
+
+```markdown
+### Code Quality
+
+**Complexity:**
+- Warning: src/api/orders.ts:45 — function 78 lines (consider splitting)
+- Pass: All other functions under 50 lines
+
+**Duplication:**
+- Warning: Email validation logic appears in 3 places (consider extracting)
+
+**Purity:**
+- Warning: src/utils/format-date.ts imports moment (side effect on import)
+```
+
+## Step 7.8: Security Quick Scan
+
+Check for obvious security issues in modified files.
+
+```bash
+for file in $MODIFIED_FILES; do
+  # SQL injection risk
+  grep -n "query\s*(\s*['\`].*\+" "$file" 2>/dev/null
+
+  # XSS risk (dangerouslySetInnerHTML, innerHTML)
+  grep -n "dangerouslySetInnerHTML\|\.innerHTML" "$file" 2>/dev/null
+
+  # Hardcoded secrets
+  grep -n "password\s*=\s*['\"]|apiKey\s*=\s*['\"]|secret\s*=\s*['\"]" "$file" -i 2>/dev/null
+
+  # Missing auth checks in API routes
+  if [[ "$file" == *"/api/"* ]]; then
+    grep -L "auth\|session\|token" "$file" 2>/dev/null
+  fi
+done
+```
+
+**Record in verification report:**
+
+```markdown
+### Security Scan
+
+| Issue | File | Line | Severity |
+|-------|------|------|----------|
+| Possible SQL injection | src/api/search.ts | 23 | HIGH |
+| API route without auth check | src/api/users.ts | - | MEDIUM |
+```
+
+If HIGH severity → add to gaps as blocker.
+
+## Step 7.9: Accessibility Quick Scan
+
+For UI changes, check accessibility basics.
+
+```bash
+for file in $MODIFIED_FILES; do
+  if [[ "$file" == *.tsx ]]; then
+    # Missing alt on images
+    grep -n "<img" "$file" | grep -v "alt=" 2>/dev/null
+
+    # Buttons/links without accessible text
+    grep -n "<button>\s*<\|<a.*>\s*<" "$file" 2>/dev/null
+
+    # Form inputs without labels
+    grep -n "<input" "$file" | grep -v "aria-label\|id=.*label" 2>/dev/null
+  fi
+done
+```
+
+**Record in verification report:**
+
+```markdown
+### Accessibility Scan
+
+| Issue | File | Line | Impact |
+|-------|------|------|--------|
+| Image missing alt text | src/components/Avatar.tsx | 12 | Screen readers |
+| Button has no accessible name | src/components/IconButton.tsx | 8 | Screen readers |
+```
+
+See `~/.claude/get-shit-done/references/audits.md` for complete audit checklists.
+
 ## Step 8: Identify Human Verification Needs
 
 Some things can't be verified programmatically:

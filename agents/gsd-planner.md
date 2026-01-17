@@ -1158,6 +1158,139 @@ For testing tasks, use profile's test commands:
 Skip profile loading. Plans use standard verification without profile-specific analysis.
 </step>
 
+<step name="load_testing_strategy">
+Check for testing strategy in config:
+
+```bash
+cat .planning/config.json 2>/dev/null | grep -A 5 '"testing"'
+```
+
+**If testing config exists:**
+
+1. Parse testing strategy:
+   - `strategy`: "tdd-pyramid", "tests-after", "minimal", "none"
+   - `layers`: ["unit", "integration", "e2e"]
+   - `coverage_target`: number (e.g., 70)
+
+2. Store for use in task generation:
+   - `TESTING_STRATEGY` = strategy value
+   - `TESTING_LAYERS` = layers array
+   - `COVERAGE_TARGET` = coverage_target value
+
+**Testing attribute assignment:**
+
+For each task, determine appropriate testing based on task type and strategy:
+
+| Task Type | Strategy: tdd-pyramid | Strategy: tests-after | Strategy: minimal |
+|-----------|----------------------|----------------------|-------------------|
+| Pure function / utility | `testing="unit"` | `testing="unit"` | none |
+| API endpoint | `testing="unit,integration"` | `testing="unit,integration"` | none |
+| Critical user flow | `testing="unit,integration,e2e"` | `testing="unit,integration,e2e"` | `testing="e2e"` |
+| UI component with logic | `testing="unit"` | `testing="unit"` | none |
+| Config / setup | none | none | none |
+
+**Task format with testing attribute:**
+
+```xml
+<task type="auto" testing="unit,integration">
+  <name>Create user registration endpoint</name>
+  <files>
+    src/api/users/register.ts
+    src/api/users/register.test.ts
+    src/api/users/register.integration.test.ts
+  </files>
+  <action>
+    Create POST endpoint with validation.
+    Write unit tests for validation logic.
+    Write integration test for database interaction.
+  </action>
+  <verify>
+    npm test -- register
+    All tests pass
+  </verify>
+  <done>
+    Endpoint handles valid/invalid input
+    Unit tests cover validation
+    Integration test confirms persistence
+  </done>
+</task>
+```
+
+**Include test files in <files> element:**
+
+Always list test files explicitly based on testing attribute:
+- `testing="unit"` → `*.test.ts`
+- `testing="integration"` → `*.integration.test.ts`
+- `testing="e2e"` → `e2e/*.spec.ts`
+
+**If strategy = "none":**
+
+Skip testing attributes on all tasks. No test files in <files>.
+
+**If .planning/config.json does not exist or has no testing config:**
+
+Default to `strategy: "tests-after"` with `layers: ["unit", "integration"]`.
+
+See `~/.claude/get-shit-done/references/testing-strategy.md` for complete testing guidance.
+</step>
+
+<code_quality_patterns>
+
+## Code Quality Patterns in Plans
+
+Apply these patterns when writing task actions:
+
+**1. Prefer pure functions:**
+
+```xml
+<action>
+Create validation function as PURE FUNCTION:
+- Input: user data object
+- Output: { valid: boolean, errors: string[] }
+- No side effects, no I/O, no mutations
+- All dependencies passed as arguments
+</action>
+```
+
+**2. Separate concerns:**
+
+```xml
+<action>
+Split into three layers:
+1. Validation (pure): src/utils/validate-user.ts
+2. Business logic (pure): src/services/user-service.ts
+3. I/O (impure): src/api/users.ts
+
+Keep impure code at the edges. Core logic should be pure.
+</action>
+```
+
+**3. Immutable data patterns:**
+
+```xml
+<action>
+Use immutable update patterns:
+- Array: [...existing, newItem] not existing.push()
+- Object: { ...existing, updated: value } not existing.updated = value
+- Never mutate function arguments
+</action>
+```
+
+**4. Error handling as values:**
+
+```xml
+<action>
+Return Result type instead of throwing:
+- Success: { success: true, data: T }
+- Failure: { success: false, error: string }
+
+Throwing is for unexpected failures. Business rule violations are expected.
+</action>
+```
+
+See `~/.claude/get-shit-done/references/code-quality.md` for complete patterns.
+</code_quality_patterns>
+
 <step name="break_into_tasks">
 Decompose phase into tasks. **Think dependencies first, not sequence.**
 

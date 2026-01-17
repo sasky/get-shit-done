@@ -360,13 +360,119 @@ testing:
 
 Verifier runs appropriate test suite based on phase scope.
 
+## TDD Mode: Analysis Timing
+
+**Important:** During TDD development, profile analysis timing changes because the RED phase intentionally creates code that won't pass type checking or linting.
+
+### The TDD Analysis Conflict
+
+In TDD's RED phase, you write tests that reference code that doesn't exist yet:
+
+```typescript
+// RED phase - test references non-existent function
+import { validateEmail } from './validation';  // ❌ Module not found
+expect(validateEmail('test@example.com')).toBe(true);  // ❌ Cannot find name
+```
+
+**This causes:**
+- Type checker failures: `Cannot find module './validation'`
+- Linter errors: `'validateEmail' is not defined`
+- Import errors: module resolution fails
+
+### TDD Analysis Protocol
+
+For TDD plans (identified by `type: tdd` in frontmatter), defer full profile analysis:
+
+```
+RED phase:
+  Write failing test
+  Run test → MUST fail
+  Commit test only (skip full analysis)
+  ↓
+GREEN phase:
+  Write implementation
+  Run test → MUST pass
+  Commit implementation (skip full analysis)
+  ↓
+REFACTOR phase:
+  Clean up code
+  Run test → MUST still pass
+  Run FULL profile analysis (format → lint → type check)
+  Stage auto-fixed files
+  Commit with analysis results
+```
+
+### What Analysis to Run in Each Phase
+
+| Phase | Formatter | Linter | Type Checker |
+|-------|-----------|--------|--------------|
+| RED | Test file only | Skip | Skip |
+| GREEN | Implementation only | Skip | Skip |
+| REFACTOR | All files | All files | Full project |
+
+### Why Skip During RED/GREEN
+
+1. **RED phase tests reference non-existent code** — Type checker will always fail
+2. **GREEN phase may have rough implementation** — Focus on passing tests first
+3. **REFACTOR is for cleanup** — This is when code quality matters
+
+### Implementation
+
+When executor detects TDD plan:
+
+```bash
+# In PLAN.md frontmatter
+type: tdd
+```
+
+Modify analysis behavior:
+
+```
+# RED phase commit
+if [[ "$TDD_PHASE" == "RED" ]]; then
+  # Format test file only (syntax should be valid)
+  ${FORMATTER_COMMAND} ${TEST_FILE}
+  # Skip linter and type checker - they WILL fail
+  git add ${TEST_FILE}
+  git commit -m "test(XX-YY): add failing test for [feature]"
+fi
+
+# GREEN phase commit
+if [[ "$TDD_PHASE" == "GREEN" ]]; then
+  # Format implementation file
+  ${FORMATTER_COMMAND} ${IMPL_FILE}
+  # Skip full linter/type check - may have rough edges
+  git add ${IMPL_FILE}
+  git commit -m "feat(XX-YY): implement [feature]"
+fi
+
+# REFACTOR phase commit (or final GREEN if no refactor)
+if [[ "$TDD_PHASE" == "REFACTOR" || "$TDD_FINAL" == "true" ]]; then
+  # NOW run full profile analysis
+  ${FORMATTER_COMMAND} ${ALL_FILES}
+  ${LINTER_COMMAND} ${ALL_FILES}
+  ${TYPE_CHECKER_COMMAND}
+  # Fix any issues
+  git add ${ALL_FILES}
+  git commit -m "refactor(XX-YY): clean up [feature]"
+fi
+```
+
+### Summary
+
+For standard plans: Run full profile analysis after each task.
+For TDD plans: Run full profile analysis only after REFACTOR phase (or after GREEN if no refactor needed).
+
+This ensures TDD's intentional "broken" states don't block commits while still enforcing code quality on the final result.
+
 ## Best Practices
 
-1. **Always run analysis before commit** — Never commit code that fails analysis
+1. **Always run analysis before commit** — Never commit code that fails analysis (except TDD RED/GREEN)
 2. **Use auto-fix aggressively** — Let tools handle formatting and simple lint fixes
 3. **Treat type errors as bugs** — They indicate incorrect code, not style issues
 4. **Include analysis in CI** — Profile commands should mirror CI checks
 5. **Document deviations** — If analysis is skipped for valid reasons, note in SUMMARY
+6. **TDD exception** — Defer full analysis to REFACTOR phase for TDD plans
 
 ## Troubleshooting
 

@@ -268,11 +268,43 @@ questions: [
       { label: "Parallel (Recommended)", description: "Independent plans run simultaneously" },
       { label: "Sequential", description: "One plan at a time" }
     ]
+  },
+  {
+    header: "Testing",
+    question: "What testing approach do you want?",
+    multiSelect: false,
+    options: [
+      { label: "TDD with test pyramid (Recommended)", description: "Unit + integration + e2e tests, test-first where appropriate" },
+      { label: "Tests after implementation", description: "Write tests after features, still maintain pyramid" },
+      { label: "Minimal testing", description: "Critical paths only, faster shipping" },
+      { label: "No testing", description: "Skip tests entirely (not recommended)" }
+    ]
   }
 ]
 ```
 
-Create `.planning/config.json` with chosen mode, depth, and parallelization.
+Create `.planning/config.json` with chosen mode, depth, parallelization, and testing strategy.
+
+**Config.json structure:**
+
+```json
+{
+  "mode": "yolo",
+  "depth": "standard",
+  "parallelization": true,
+  "testing": {
+    "strategy": "tdd-pyramid",
+    "layers": ["unit", "integration", "e2e"],
+    "coverage_target": 70
+  }
+}
+```
+
+**Testing strategy mapping:**
+- "TDD with test pyramid" → `strategy: "tdd-pyramid"`, `layers: ["unit", "integration", "e2e"]`
+- "Tests after implementation" → `strategy: "tests-after"`, `layers: ["unit", "integration", "e2e"]`
+- "Minimal testing" → `strategy: "minimal"`, `layers: ["e2e"]`
+- "No testing" → `strategy: "none"`, `layers: []`
 
 **Commit config.json:**
 
@@ -284,6 +316,7 @@ chore: add project config
 Mode: [chosen mode]
 Depth: [chosen depth]
 Parallelization: [enabled/disabled]
+Testing: [chosen strategy]
 EOF
 )"
 ```
