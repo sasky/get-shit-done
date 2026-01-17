@@ -288,7 +288,66 @@ EOF
 )"
 ```
 
+## Phase 5.5: Tech Stack Profile (Optional)
+
+Check for available profiles:
+
+```bash
+cat ~/.claude/get-shit-done/profiles/index.json 2>/dev/null
+```
+
+**If profiles exist:**
+
+Parse the index.json and build options from available profiles.
+
+Use AskUserQuestion:
+- header: "Tech Stack"
+- question: "Use a predefined tech stack profile?"
+- options:
+  - Build options dynamically from profiles:
+    - For each profile in index.json: `{ label: profile.name, description: profile.description }`
+  - Add final option: `{ label: "Custom setup", description: "Skip profile, configure manually during research" }`
+
+**If profile selected (not "Custom setup"):**
+
+1. Create `.planning/PROFILE.md` by copying the selected profile:
+   ```bash
+   mkdir -p .planning
+   cp ~/.claude/get-shit-done/profiles/${profile_key}/PROFILE.md .planning/PROFILE.md
+   ```
+
+2. Commit the profile:
+   ```bash
+   git add .planning/PROFILE.md
+   git commit -m "$(cat <<'EOF'
+   chore: add tech stack profile
+
+   Profile: [profile display_name]
+   Stack: [profile.stack summary]
+   EOF
+   )"
+   ```
+
+3. Set flag `PROFILE_SELECTED=true` for Phase 6 (affects research scope)
+
+**If "Custom setup" selected OR no profiles exist:**
+
+Set `PROFILE_SELECTED=false`, continue to Phase 6.
+
 ## Phase 6: Research Decision
+
+**If PROFILE_SELECTED=true:**
+
+Display: "Tech stack profile selected. Stack research will use profile configuration."
+
+Use AskUserQuestion:
+- header: "Research"
+- question: "Research additional domain context? (Stack already defined by profile)"
+- options:
+  - "Research features & architecture" — Discover expected features, architecture patterns (stack research skipped)
+  - "Skip research" — Profile provides enough context
+
+**If PROFILE_SELECTED=false:**
 
 Use AskUserQuestion:
 - header: "Research"
@@ -297,7 +356,7 @@ Use AskUserQuestion:
   - "Research first (Recommended)" — Discover standard stacks, expected features, architecture patterns
   - "Skip research" — I know this domain well, go straight to requirements
 
-**If "Research first":**
+**If "Research first" OR "Research features & architecture":**
 
 Display stage banner:
 ```
@@ -318,6 +377,38 @@ mkdir -p .planning/research
 Check if this is greenfield or subsequent milestone:
 - If no "Validated" requirements in PROJECT.md → Greenfield (building from scratch)
 - If "Validated" requirements exist → Subsequent milestone (adding to existing app)
+
+**If PROFILE_SELECTED=true:**
+
+Display spawning indicator:
+```
+◆ Spawning 3 researchers in parallel...
+  → Features research
+  → Architecture research
+  → Pitfalls research
+  (Stack research skipped — using profile)
+```
+
+Spawn 3 parallel gsd-project-researcher agents (skip stack research, profile provides stack).
+
+Also copy profile STACK.md equivalent to research directory:
+```bash
+# Extract stack info from profile and create STACK.md
+mkdir -p .planning/research
+cat > .planning/research/STACK.md << 'STACKEOF'
+# Stack (From Profile)
+
+**Source:** .planning/PROFILE.md
+**Profile:** [profile display_name]
+
+$(sed -n '/^stack:/,/^[a-z]*:/p' .planning/PROFILE.md | head -20)
+
+This stack was selected via tech profile, not researched.
+See .planning/PROFILE.md for full configuration.
+STACKEOF
+```
+
+**If PROFILE_SELECTED=false:**
 
 Display spawning indicator:
 ```
@@ -698,6 +789,9 @@ Task(prompt="
 **Research (if exists):**
 @.planning/research/SUMMARY.md
 
+**Profile (if exists):**
+@.planning/PROFILE.md
+
 **Config:**
 @.planning/config.json
 
@@ -859,6 +953,7 @@ Present completion with next steps:
 
 - `.planning/PROJECT.md`
 - `.planning/config.json`
+- `.planning/PROFILE.md` (if profile selected)
 - `.planning/research/` (if research selected)
   - `STACK.md`
   - `FEATURES.md`
@@ -879,7 +974,9 @@ Present completion with next steps:
 - [ ] Deep questioning completed (threads followed, not rushed)
 - [ ] PROJECT.md captures full context → **committed**
 - [ ] config.json has workflow mode, depth, parallelization → **committed**
-- [ ] Research completed (if selected) — 4 parallel agents spawned → **committed**
+- [ ] Profile selection offered (if profiles exist)
+- [ ] PROFILE.md copied to .planning/ (if profile selected) → **committed**
+- [ ] Research completed (if selected) — 3-4 parallel agents spawned → **committed**
 - [ ] Requirements gathered (from research or conversation)
 - [ ] User scoped each category (v1/v2/out of scope)
 - [ ] REQUIREMENTS.md created with REQ-IDs → **committed**

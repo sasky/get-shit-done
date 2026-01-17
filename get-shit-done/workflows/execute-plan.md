@@ -566,9 +566,13 @@ Execute each task in the prompt. **Deviations are normal** - handle them automat
    - Continue implementing, applying rules as needed
    - Run the verification
    - Confirm done criteria met
+   - **Run profile analysis** (if profile configured — see profile_analysis reference)
    - **Commit the task** (see `<task_commit>` below)
    - Track task completion and commit hash for Summary documentation
    - Continue to next task
+
+   **If profile configured:** Run profile analysis before commit.
+   See `~/.claude/get-shit-done/references/profile-analysis.md` for commands.
 
    **If `type="checkpoint:*"`:**
 
@@ -1822,6 +1826,7 @@ All {Y} plans finished.
 
 - All tasks from PLAN.md completed
 - All verifications pass
+- Profile analysis run for each task (if .planning/PROFILE.md exists)
 - USER-SETUP.md generated if user_setup in frontmatter
 - SUMMARY.md created with substantive content
 - STATE.md updated (position, decisions, issues, session)

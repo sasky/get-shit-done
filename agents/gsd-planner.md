@@ -392,6 +392,7 @@ depends_on: []              # Plan IDs this plan requires
 files_modified: []          # Files this plan touches
 autonomous: true            # false if plan has checkpoints
 user_setup: []              # Human-required setup (omit if empty)
+profile: null               # Tech stack profile name (if .planning/PROFILE.md exists)
 
 must_haves:
   truths: []                # Observable behaviors
@@ -457,6 +458,7 @@ After completion, create `.planning/phases/XX-name/{phase}-{plan}-SUMMARY.md`
 | `files_modified` | Yes | Files this plan touches |
 | `autonomous` | Yes | `true` if no checkpoints, `false` if has checkpoints |
 | `user_setup` | No | Human-required setup items |
+| `profile` | No | Tech stack profile name (from .planning/PROFILE.md) |
 | `must_haves` | Yes | Goal-backward verification criteria |
 
 **Wave is pre-computed:** Wave numbers are assigned during planning. Execute-phase reads `wave` directly from frontmatter and groups plans by wave number.
@@ -1095,6 +1097,65 @@ cat "${PHASE_DIR}"/*-DISCOVERY.md 2>/dev/null
 **If CONTEXT.md exists:** Honor user's vision, prioritize their essential features, respect stated boundaries. These are locked decisions - do not revisit.
 
 **If RESEARCH.md exists:** Use standard_stack, architecture_patterns, dont_hand_roll, common_pitfalls. Research has already identified the right tools.
+</step>
+
+<step name="load_profile">
+Check for tech stack profile:
+
+```bash
+cat .planning/PROFILE.md 2>/dev/null
+```
+
+**If .planning/PROFILE.md exists:**
+
+1. Parse analysis commands from frontmatter:
+   - `analysis.formatter.command` / `analysis.formatter.verify_command`
+   - `analysis.linter.command` / `analysis.linter.fix_command`
+   - `analysis.type_checker.command` (if exists)
+
+2. Extract test commands:
+   - `testing.unit.command`
+   - `testing.integration.command` (if exists)
+   - `testing.e2e.command` (if exists)
+
+3. Store profile settings for use in plan generation:
+   - `PROFILE_NAME` = profile.name from frontmatter
+   - `PROFILE_FORMATTER_VERIFY` = analysis.formatter.verify_command
+   - `PROFILE_LINTER_COMMAND` = analysis.linter.command
+   - `PROFILE_TYPE_CHECKER` = analysis.type_checker.command (or empty)
+   - `PROFILE_UNIT_TEST` = testing.unit.command
+
+4. Add `profile: {PROFILE_NAME}` to plan frontmatter (all plans in this phase)
+
+**Profile analysis integration:**
+
+When generating task `<verify>` blocks, automatically append profile checks:
+
+```xml
+<verify>
+  <!-- Task-specific verification from plan -->
+  [existing verification commands]
+
+  <!-- Profile analysis (auto-added) -->
+  Profile format check: {PROFILE_FORMATTER_VERIFY} {task_files}
+  Profile lint check: {PROFILE_LINTER_COMMAND} {task_files}
+  {if PROFILE_TYPE_CHECKER} Type check: {PROFILE_TYPE_CHECKER} {/if}
+</verify>
+```
+
+**Profile test integration:**
+
+For testing tasks, use profile's test commands:
+
+```xml
+<verify>
+  Run unit tests: {PROFILE_UNIT_TEST}
+</verify>
+```
+
+**If .planning/PROFILE.md does not exist:**
+
+Skip profile loading. Plans use standard verification without profile-specific analysis.
 </step>
 
 <step name="break_into_tasks">

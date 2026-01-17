@@ -426,6 +426,101 @@ Categorize findings:
 - ⚠️ Warning: Indicates incomplete (TODO comments, console.log)
 - ℹ️ Info: Notable but not problematic
 
+## Step 7.5: Profile Compliance Check
+
+**If .planning/PROFILE.md exists:**
+
+Run full analysis on all phase files to verify profile compliance.
+
+**1. Collect phase files:**
+
+```bash
+# Get all files modified in this phase from SUMMARYs
+PHASE_FILES=$(grep -h "^\- \`" "$PHASE_DIR"/*-SUMMARY.md | sed 's/.*`\([^`]*\)`.*/\1/' | sort -u | tr '\n' ' ')
+```
+
+**2. Run profile analysis:**
+
+```bash
+# Load profile commands
+FORMATTER_VERIFY=$(sed -n 's/.*verify_command: "\([^"]*\)".*/\1/p' .planning/PROFILE.md)
+LINTER_CMD=$(grep -A5 "linter:" .planning/PROFILE.md | sed -n 's/.*command: "\([^"]*\)".*/\1/p')
+TYPE_CHECKER=$(grep -A5 "type_checker:" .planning/PROFILE.md | sed -n 's/.*command: "\([^"]*\)".*/\1/p')
+UNIT_TEST=$(grep -A5 "unit:" .planning/PROFILE.md | sed -n 's/.*command: "\([^"]*\)".*/\1/p')
+
+# Run formatter verification
+if [ -n "$FORMATTER_VERIFY" ]; then
+  ${FORMATTER_VERIFY} ${PHASE_FILES}
+  FORMAT_STATUS=$?
+fi
+
+# Run linter
+if [ -n "$LINTER_CMD" ]; then
+  ${LINTER_CMD} ${PHASE_FILES} 2>&1
+  LINT_STATUS=$?
+  LINT_WARNINGS=$(${LINTER_CMD} ${PHASE_FILES} 2>&1 | grep -c "warning\|Warning" || echo "0")
+fi
+
+# Run type checker
+if [ -n "$TYPE_CHECKER" ]; then
+  ${TYPE_CHECKER} 2>&1
+  TYPE_STATUS=$?
+  TYPE_ERRORS=$(${TYPE_CHECKER} 2>&1 | grep -c "error\|Error" || echo "0")
+fi
+
+# Run unit tests
+if [ -n "$UNIT_TEST" ]; then
+  ${UNIT_TEST} 2>&1
+  TEST_STATUS=$?
+  TEST_FAILURES=$(${UNIT_TEST} 2>&1 | grep -E "failed|Failed|FAIL" | head -1 || echo "0 failures")
+fi
+```
+
+**3. Record profile compliance:**
+
+Add to VERIFICATION.md frontmatter:
+
+```yaml
+profile_compliance:
+  profile: [profile name from .planning/PROFILE.md]
+  format: passed|failed
+  lint: passed|{N} warnings
+  types: passed|{N} errors
+  tests: passed|{N} failures
+```
+
+**4. Add to report body:**
+
+```markdown
+### Profile Compliance
+
+**Profile:** [profile name]
+
+| Check | Status | Details |
+|-------|--------|---------|
+| Format | {passed/failed} | {FORMATTER_VERIFY command} |
+| Lint | {passed/N warnings} | {LINTER_CMD command} |
+| Types | {passed/N errors} | {TYPE_CHECKER command} |
+| Tests | {passed/N failures} | {UNIT_TEST command} |
+```
+
+**5. Handle failures:**
+
+- **Format failures:** Add to gaps as "Files not formatted per profile"
+- **Lint failures with block_on_failure:** Add to gaps
+- **Type errors:** Always add to gaps (type errors are bugs)
+- **Test failures:** Add to gaps
+
+**If .planning/PROFILE.md does not exist:**
+
+Skip profile compliance check. Add to report:
+
+```markdown
+### Profile Compliance
+
+No tech stack profile configured. Profile compliance check skipped.
+```
+
 ## Step 8: Identify Human Verification Needs
 
 Some things can't be verified programmatically:
@@ -566,6 +661,12 @@ human_verification: # Only include if status: human_needed
   - test: "What to do"
     expected: "What should happen"
     why_human: "Why can't verify programmatically"
+profile_compliance: # Only include if .planning/PROFILE.md exists
+  profile: "profile name"
+  format: passed|failed
+  lint: passed|{N} warnings
+  types: passed|{N} errors
+  tests: passed|{N} failures
 ---
 
 # Phase {X}: {Name} Verification Report
@@ -606,6 +707,23 @@ human_verification: # Only include if status: human_needed
 
 | File | Line | Pattern | Severity | Impact |
 | ---- | ---- | ------- | -------- | ------ |
+
+### Profile Compliance
+
+{If .planning/PROFILE.md exists:}
+
+**Profile:** [profile name]
+
+| Check | Status | Details |
+|-------|--------|---------|
+| Format | {passed/failed} | {command used} |
+| Lint | {passed/N warnings} | {command used} |
+| Types | {passed/N errors} | {command used} |
+| Tests | {passed/N failures} | {command used} |
+
+{If no profile:}
+
+No tech stack profile configured. Profile compliance check skipped.
 
 ### Human Verification Required
 
@@ -769,6 +887,7 @@ return <div>No messages</div>  // Always shows "no messages"
 - [ ] All key links verified
 - [ ] Requirements coverage assessed (if applicable)
 - [ ] Anti-patterns scanned and categorized
+- [ ] Profile compliance checked (if .planning/PROFILE.md exists)
 - [ ] Human verification items identified
 - [ ] Overall status determined
 - [ ] Gaps structured in YAML frontmatter (if gaps_found)

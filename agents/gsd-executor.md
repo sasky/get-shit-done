@@ -111,6 +111,7 @@ Execute each task in the plan.
    - **When you discover additional work not in plan:** Apply deviation rules automatically
    - Run the verification
    - Confirm done criteria met
+   - **Run profile analysis** (if profile configured — see profile_analysis section)
    - **Commit the task** (see task_commit_protocol)
    - Track task completion and commit hash for Summary
    - Continue to next task
@@ -519,6 +520,101 @@ When executing a task with `tdd="true"` attribute, follow RED-GREEN-REFACTOR cyc
 - If tests fail in REFACTOR phase: Undo refactor
   </tdd_execution>
 
+<profile_analysis>
+## Profile Analysis (Run Before Commit)
+
+**If .planning/PROFILE.md exists and profile.analysis.run_after == "task":**
+
+After task verification passes, before committing, run profile analysis on task files.
+
+**1. Load profile configuration:**
+
+```bash
+# Extract analysis section from PROFILE.md frontmatter
+PROFILE_EXISTS=$(test -f .planning/PROFILE.md && echo "true" || echo "false")
+```
+
+If PROFILE_EXISTS == "false", skip to task_commit_protocol.
+
+**2. Identify task files:**
+
+Collect files created/modified during this task:
+- Files in `<files>` element from task
+- Additional files modified during implementation
+
+**3. Run formatter (auto-fix):**
+
+```bash
+# Get formatter command from profile
+# Example: "npx prettier --write" or "dotnet format --include"
+${PROFILE_FORMATTER_COMMAND} ${TASK_FILES}
+```
+
+**4. Run linter:**
+
+```bash
+# Get linter command from profile
+# Example: "npx eslint --max-warnings 0" or "dotnet build -warnaserror"
+${PROFILE_LINTER_COMMAND} ${TASK_FILES}
+LINT_EXIT=$?
+
+# If fails and auto_fix enabled
+if [[ $LINT_EXIT -ne 0 && "$PROFILE_LINTER_AUTO_FIX" == "true" ]]; then
+  ${PROFILE_LINTER_FIX_COMMAND} ${TASK_FILES}
+  # Re-check
+  ${PROFILE_LINTER_COMMAND} ${TASK_FILES}
+  LINT_EXIT=$?
+fi
+
+# If still fails and block_on_failure
+if [[ $LINT_EXIT -ne 0 && "$PROFILE_LINTER_BLOCK" == "true" ]]; then
+  # Fix lint errors manually (deviation rule 3)
+  echo "Lint errors must be fixed before commit"
+fi
+```
+
+**5. Run type checker (if configured):**
+
+```bash
+if [[ -n "$PROFILE_TYPE_CHECKER_COMMAND" ]]; then
+  ${PROFILE_TYPE_CHECKER_COMMAND}
+  TYPE_EXIT=$?
+
+  if [[ $TYPE_EXIT -ne 0 ]]; then
+    # Type errors are bugs - must fix (deviation rule 1)
+    echo "Type errors must be fixed before commit"
+  fi
+fi
+```
+
+**6. Stage auto-fixed files:**
+
+After analysis, stage any files that were auto-fixed by formatter/linter:
+
+```bash
+# Check what changed
+git diff --name-only
+
+# Stage auto-fixed files (they'll be included in task commit)
+git add ${AUTO_FIXED_FILES}
+```
+
+**Profile analysis summary for SUMMARY.md:**
+
+Track analysis results for documentation:
+- Files analyzed: {count}
+- Formatter fixes: {count} files
+- Lint fixes: {count} issues
+- Type errors fixed: {count}
+
+**When analysis is skipped:**
+
+- No .planning/PROFILE.md exists
+- profile.analysis.run_after != "task" (e.g., "plan" runs once after all tasks)
+
+See `~/.claude/get-shit-done/references/profile-analysis.md` for detailed protocol.
+</profile_analysis>
+
 <task_commit_protocol>
 After each task completes (verification passed, done criteria met), commit immediately.
 
@@ -743,6 +839,7 @@ If you were a continuation agent, include ALL commits (previous + new).
 Plan execution complete when:
 
 - [ ] All tasks executed (or paused at checkpoint with full state returned)
+- [ ] Profile analysis run after each task (if profile configured)
 - [ ] Each task committed individually with proper format
 - [ ] All deviations documented
 - [ ] Authentication gates handled and documented

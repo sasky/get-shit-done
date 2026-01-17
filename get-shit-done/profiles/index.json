@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "profiles": {
+    "dotnet": {
+      "name": ".NET (Modern)",
+      "description": "C# 12, .NET 9, strictest Roslyn analyzers, EF Core, DigitalOcean App Platform",
+      "path": "dotnet/PROFILE.md",
+      "tags": ["backend", "api", "csharp"]
+    },
+    "typescript-astro": {
+      "name": "TypeScript/Astro",
+      "description": "Astro 5, strict TypeScript, ESLint strict, Vitest, Playwright E2E",
+      "path": "typescript-astro/PROFILE.md",
+      "tags": ["frontend", "static", "typescript"]
+    }
+  }
+}
