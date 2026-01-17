@@ -100,6 +100,41 @@ Output: Milestone archived (roadmap + requirements), PROJECT.md evolved, git tag
    - Add "Next Milestone Goals" section
    - Archive previous content in `<details>` (if v1.1+)
 
+6.5. **Generate Documentation:**
+
+   Before archiving, generate comprehensive documentation:
+
+   1. **Read all phase artifacts:**
+      - All SUMMARY.md files from completed phases
+      - PROJECT.md, REQUIREMENTS.md, ROADMAP.md
+      - PROFILE.md and config.json (if exist)
+
+   2. **Scan codebase for key patterns:**
+      - Entry points (main files, index files)
+      - API routes and endpoints
+      - Configuration files
+      - Key exports and interfaces
+
+   3. **Generate CLAUDE.md** in project root:
+      - Project overview and quick start
+      - Architecture and key files
+      - Tech stack and development patterns
+      - Current state summary
+
+   4. **Generate .planning/milestones/v{{version}}-DOCUMENTATION.md:**
+      - Requirements delivered
+      - Phase summaries aggregated
+      - API reference
+      - Architecture decisions
+      - Configuration and deployment
+
+   5. **Stage documentation:**
+      ```bash
+      git add CLAUDE.md .planning/milestones/v{{version}}-DOCUMENTATION.md
+      ```
+
+   Note: Documentation is committed together with milestone archive in next step.
+
 7. **Commit and tag:**
 
    - Stage: MILESTONES.md, PROJECT.md, ROADMAP.md, STATE.md, archive files
@@ -119,6 +154,8 @@ Output: Milestone archived (roadmap + requirements), PROJECT.md evolved, git tag
 - `.planning/REQUIREMENTS.md` deleted (fresh for next milestone)
 - ROADMAP.md collapsed to one-line entry
 - PROJECT.md updated with current state
+- CLAUDE.md generated in project root
+- `.planning/milestones/v{{version}}-DOCUMENTATION.md` generated
 - Git tag v{{version}} created
 - Commit successful
 - User knows next steps (including need for fresh requirements)

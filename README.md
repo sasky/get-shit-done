@@ -314,6 +314,8 @@ GSD handles it for you:
 | `STATE.md` | Decisions, blockers, position — memory across sessions |
 | `PLAN.md` | Atomic task with XML structure, verification steps |
 | `SUMMARY.md` | What happened, what changed, committed to history |
+| `PROFILE.md` | Tech stack profile — analysis, testing, deployment config |
+| `config.json` | Workflow preferences — mode, testing strategy, parallelization |
 | `todos/` | Captured ideas and tasks for later work |
 
 Size limits based on where Claude's quality degrades. Stay under, get consistent excellence.
@@ -380,6 +382,91 @@ You're never locked in. The system adapts.
 
 ---
 
+## Tech Stack Profiles
+
+GSD includes pre-configured profiles for common tech stacks. Profiles define:
+
+- **Static analysis** — Formatter, linter, type checker (strictest rules, auto-fix enabled)
+- **Testing** — Unit, integration, E2E frameworks and commands
+- **Deployment** — Local dev setup, staging/production on DigitalOcean
+
+### Available Profiles
+
+| Profile | Stack | Analysis | Testing |
+|---------|-------|----------|---------|
+| `.NET` | C# 12, .NET 9 | Roslyn analyzers, StyleCop | xUnit, Playwright |
+| `TypeScript/Astro` | Astro 5, TypeScript 5.6 | ESLint strict, Prettier | Vitest, Playwright |
+
+### Using Profiles
+
+During `/gsd:new-project`, you'll be asked if you want to use a profile:
+
+```
+Tech Stack: Use a predefined tech stack profile?
+  [1] .NET (Modern) — C# 12, .NET 9, strictest Roslyn analyzers
+  [2] TypeScript/Astro — Astro 5, strict TypeScript, ESLint
+  [3] Custom setup (skip)
+```
+
+If selected, the profile is copied to `.planning/PROFILE.md` and automatically:
+
+- **Planner** adds analysis commands to task verification
+- **Executor** runs format/lint/type check before each commit
+- **Verifier** checks profile compliance during phase verification
+
+### Creating Custom Profiles
+
+Profiles live in `~/.claude/get-shit-done/profiles/`. Copy an existing profile and modify for your stack.
+
+---
+
+## Testing Strategy
+
+GSD supports multiple testing approaches. Select during project setup based on your needs:
+
+| Strategy | When to Use | Coverage Target |
+|----------|-------------|-----------------|
+| **TDD Pyramid** | APIs, business logic heavy apps | 70% |
+| **Tests After** | UI-heavy apps, rapid prototyping | 50% |
+| **Minimal** | MVPs, internal tools | 30% |
+| **None** | Experiments, throwaway code | — |
+
+### Test Pyramid
+
+```
+        /\
+       /  \     E2E (10%) — Critical user flows
+      /----\
+     /      \   Integration (20%) — API contracts, DB queries
+    /--------\
+   /          \ Unit (70%) — Business logic, pure functions
+  /============\
+```
+
+### TDD Support
+
+For TDD plans (`type: tdd` in frontmatter), the system follows RED-GREEN-REFACTOR:
+
+1. **RED** — Write failing test, commit
+2. **GREEN** — Implement to pass, commit
+3. **REFACTOR** — Clean up, run full analysis, commit
+
+Profile analysis (linting, type checking) is deferred to REFACTOR phase since RED phase tests intentionally reference non-existent code.
+
+### Quality Audits
+
+Run security, performance, or accessibility audits anytime:
+
+```
+/gsd:audit                    # All audits on codebase
+/gsd:audit security           # Security only
+/gsd:audit performance phase  # Performance on current phase
+```
+
+Audits check for OWASP vulnerabilities, Core Web Vitals, and WCAG 2.1 AA compliance.
+
+---
+
 ## Commands
 
 ### Core Workflow
@@ -391,6 +478,7 @@ You're never locked in. The system adapts.
 | `/gsd:plan-phase [N]` | Research + plan + verify for a phase |
 | `/gsd:execute-phase <N>` | Execute all plans in parallel waves, verify when complete |
 | `/gsd:verify-work [N]` | Manual user acceptance testing ¹ |
+| `/gsd:document [scope]` | Generate CLAUDE.md and technical documentation |
 | `/gsd:complete-milestone` | Archive milestone, tag release |
 | `/gsd:new-milestone [name]` | Start next version: questions → research → requirements → roadmap |
 
@@ -429,6 +517,7 @@ You're never locked in. The system adapts.
 | `/gsd:add-todo [desc]` | Capture idea for later |
 | `/gsd:check-todos` | List pending todos |
 | `/gsd:debug [desc]` | Systematic debugging with persistent state |
+| `/gsd:audit [type] [scope]` | Run security, performance, or accessibility audits |
 
 <sup>¹ Contributed by reddit user OracleGreyBeard</sup>
 

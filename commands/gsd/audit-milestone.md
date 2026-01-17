@@ -168,6 +168,11 @@ All requirements covered. Cross-phase integration verified. E2E flows complete.
 
 ───────────────────────────────────────────────────────────────
 
+**Also available:**
+- /gsd:document — generate comprehensive documentation before completing
+
+───────────────────────────────────────────────────────────────
+
 ---
 
 **If gaps_found:**
